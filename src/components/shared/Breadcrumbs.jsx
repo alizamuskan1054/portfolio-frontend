@@ -1,4 +1,11 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { ChevronRight, Home } from 'lucide-react'
@@ -34,20 +41,18 @@ const BreadcrumbContext = createContext(null)
 
 export function BreadcrumbProvider({ children }) {
   const [labels, setLabels] = useState({})
-  const value = useMemo(
-    () => ({
-      labels,
-      setLabel: (path, label) =>
-        setLabels((prev) => {
-          if (label) return prev[path] === label ? prev : { ...prev, [path]: label }
-          if (!(path in prev)) return prev
-          const rest = { ...prev }
-          delete rest[path]
-          return rest
-        }),
-    }),
-    [labels],
-  )
+  // setLabel ki identity STABLE honi chahiye, warna useBreadcrumbLabel ka effect har label
+  // change par dobara chalta hai (cleanup + set) aur infinite re-render loop ban jata hai.
+  const setLabel = useCallback((path, label) => {
+    setLabels((prev) => {
+      if (label) return prev[path] === label ? prev : { ...prev, [path]: label }
+      if (!(path in prev)) return prev
+      const rest = { ...prev }
+      delete rest[path]
+      return rest
+    })
+  }, [])
+  const value = useMemo(() => ({ labels, setLabel }), [labels, setLabel])
   return <BreadcrumbContext.Provider value={value}>{children}</BreadcrumbContext.Provider>
 }
 
