@@ -3,6 +3,7 @@ import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import {
+  AlignLeft,
   ArrowUpRight,
   Check,
   Globe,
@@ -13,10 +14,12 @@ import {
   Phone,
   Send,
   ShieldCheck,
+  Tag,
+  Type,
+  User,
 } from 'lucide-react'
 import { applyServerErrors } from '@/api/errors'
 import { CopyButton } from '@/components/shared/CopyButton'
-import { FormField } from '@/components/shared/FormField'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { Input } from '@/components/ui/Input'
@@ -36,6 +39,10 @@ import { usePublicSite } from '@/public/hooks/usePublicSite'
 //   3. Right (60%)               Inquiry form: validation, loading, success + error, double submit se bachao
 // Is version mein koi naya content/section nahi: sirf hero animation + polish
 // (gradient accents, hover states, focus glow, success animation, reduced-motion support).
+// v2.1 (form): label ab input ke upar (icon ke saath), isliye inputs poori width lete hain aur
+//   placeholder kat-te nahi. Local <Field> component (shared FormField is page mein use nahi hota),
+//   char counter label ki row mein right par, error input ke neeche, hover/invalid border states,
+//   textarea sirf vertical resize hota hai.
 // Gradient colors ek hi jagah: .cp-root { --cp-a, --cp-b }. Token names alag hon to sirf wo 2 lines badlein.
 // =====================================================================================
 
@@ -110,10 +117,24 @@ const PAGE_CSS = `
   background:linear-gradient(90deg,var(--cp-a),var(--cp-b))}
 .cp-card:hover{box-shadow:0 18px 36px -24px var(--cp-a)}
 .cp-head{padding-bottom:1rem;margin-bottom:1.25rem;border-bottom:1px solid var(--c-line)}
-.cp-card label{font-size:.75rem}
-.cp-card :is(input,select,textarea){font-size:.875rem;transition:box-shadow .2s,border-color .2s}
+.cp-card :is(input,select,textarea){font-size:.875rem;transition:box-shadow .2s,border-color .2s,background-color .2s}
 .cp-card :is(input,select,textarea):focus-visible{box-shadow:0 0 0 3px color-mix(in srgb,var(--cp-a) 25%,transparent)}
-.cp-row{display:grid;gap:1rem}
+.cp-row{display:grid;gap:1.125rem}
+
+/* ---------- form fields (label upar, input neeche: input poori width lete hain) ---------- */
+.cp-field{display:grid;gap:.4375rem;min-width:0;align-content:start}
+.cp-field-top{display:flex;align-items:center;justify-content:space-between;gap:.5rem;min-height:1.125rem}
+.cp-label{display:inline-flex;align-items:center;gap:.4375rem;font-size:.75rem;font-weight:600;letter-spacing:.01em}
+.cp-label>svg{color:var(--cp-a);flex-shrink:0}
+.cp-req{color:var(--c-danger,#dc2626);margin-left:.0625rem}
+.cp-hint{font-size:.6875rem;font-variant-numeric:tabular-nums}
+.cp-err{font-size:.75rem;line-height:1.4}
+.cp-card :is(input,textarea){width:100%}
+.cp-card textarea{resize:vertical;min-height:9rem;line-height:1.6}
+.cp-card :is(input,select,textarea)::placeholder{opacity:.7}
+.cp-card :is(input,textarea):hover:not(:focus-visible),.cp-card button[role="combobox"]:hover{border-color:color-mix(in srgb,var(--cp-a) 45%,var(--c-line))}
+.cp-card [aria-invalid="true"]{border-color:var(--c-danger,#dc2626)}
+.cp-note{border-radius:.625rem}
 
 /* ---------- contact rows ---------- */
 .cp-rows{list-style:none;margin:0;padding:0}
@@ -381,6 +402,33 @@ function SuccessPanel({ message, onReset }) {
 
 // ---------- Form ----------
 
+// Label upar (icon ke saath), input neeche poori width mein, error/hint saaf jagah par.
+// `id` sirf input/textarea ke liye (label click par focus). Select ke liye aria-label use hota hai.
+function Field({ id, icon: Icon, label, required, error, hint, children }) {
+  return (
+    <div className="cp-field">
+      <div className="cp-field-top">
+        <label htmlFor={id} className="cp-label text-heading">
+          <Icon width={14} height={14} aria-hidden="true" />
+          {label}
+          {required && (
+            <span className="cp-req" aria-hidden="true">
+              *
+            </span>
+          )}
+        </label>
+        {hint && <span className="cp-hint text-muted">{hint}</span>}
+      </div>
+      {children}
+      {error && (
+        <p role="alert" className="cp-err text-danger">
+          {error}
+        </p>
+      )}
+    </div>
+  )
+}
+
 function InquiryForm({ slug }) {
   const [successMessage, setSuccessMessage] = useState(null)
   const { mutateAsync, isPending } = useSendContact(slug)
@@ -428,53 +476,73 @@ function InquiryForm({ slug }) {
 
           <form onSubmit={handleSubmit(onSubmit)} noValidate style={{ display: 'grid', gap: '1rem' }}>
             <div className="cp-row">
-              <FormField label="Full name" error={errors.full_name?.message} required>
+              <Field id="cp-name" icon={User} label="Full name" error={errors.full_name?.message} required>
                 <Input
+                  id="cp-name"
                   {...register('full_name')}
                   className={field}
                   placeholder="e.g. Dr. Julian Vance"
                   autoComplete="name"
+                  aria-invalid={errors.full_name ? true : undefined}
                 />
-              </FormField>
-              <FormField label="Email address" error={errors.email?.message} required>
+              </Field>
+              <Field id="cp-email" icon={Mail} label="Email address" error={errors.email?.message} required>
                 <Input
+                  id="cp-email"
                   {...register('email')}
                   className={field}
                   type="email"
                   placeholder="e.g. j.vance@institute.edu"
                   autoComplete="email"
+                  aria-invalid={errors.email ? true : undefined}
                 />
-              </FormField>
+              </Field>
             </div>
 
             <div className="cp-row">
-              <FormField label="Subject" error={errors.subject?.message} required>
-                <Input {...register('subject')} className={field} placeholder="Brief topic summary" />
-              </FormField>
-              <FormField label="Inquiry type" error={errors.inquiry_type?.message} required>
-                <Select {...register('inquiry_type')} className={field} placeholder="Select an inquiry area...">
+              <Field id="cp-subject" icon={Type} label="Subject" error={errors.subject?.message} required>
+                <Input
+                  id="cp-subject"
+                  {...register('subject')}
+                  className={field}
+                  placeholder="Brief topic summary"
+                  aria-invalid={errors.subject ? true : undefined}
+                />
+              </Field>
+              <Field icon={Tag} label="Inquiry type" error={errors.inquiry_type?.message} required>
+                <Select
+                  {...register('inquiry_type')}
+                  className={field}
+                  placeholder="Select an inquiry area..."
+                  aria-label="Inquiry type"
+                  invalid={Boolean(errors.inquiry_type)}
+                >
                   {INQUIRY_TYPES.map((type) => (
                     <option key={type.value} value={type.value}>
                       {type.label}
                     </option>
                   ))}
                 </Select>
-              </FormField>
+              </Field>
             </div>
 
-            <FormField
+            <Field
+              id="cp-message"
+              icon={AlignLeft}
               label="Message"
               error={errors.message?.message}
               hint={`${messageLength} / ${MESSAGE_MAX}`}
               required
             >
               <Textarea
+                id="cp-message"
                 {...register('message')}
                 className={field}
                 rows={6}
                 placeholder="Please outline your question, proposal or meeting request..."
+                aria-invalid={errors.message ? true : undefined}
               />
-            </FormField>
+            </Field>
 
             {errors.root?.server?.message && (
               <p
@@ -487,7 +555,7 @@ function InquiryForm({ slug }) {
             )}
 
             <div
-              className="border-line bg-surface text-muted rounded-lg border"
+              className="cp-note border-line bg-surface text-muted border"
               style={{
                 display: 'flex',
                 alignItems: 'flex-start',

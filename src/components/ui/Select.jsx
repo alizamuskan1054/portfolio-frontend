@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
 } from 'react'
+import { createPortal } from 'react-dom'
 import { Check, ChevronDown } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { fieldClass } from './field-styles'
@@ -34,6 +35,15 @@ function readOptions(children, out = []) {
 
 // Custom dropdown (theme ke mutabik). Neeche ek hidden native <select> rehta hai, isliye
 // React Hook Form register(), value/onChange, name, ref sab pehle ki tarah chalte hain.
+//
+// FIX (public pages par open nahi hota tha):
+//  1. List ab document.body mein portal hoti hai. Pehle woh toolbar ke andar render hoti thi
+//     jahan `backdrop-blur` / `overflow-hidden` ki wajah se `position: fixed` galat jagah
+//     ban jata tha ya clip ho jata tha.
+//     (Agar Select kisi modal/dialog ke andar ho to portal nahi hota, wahan pehle jaisa
+//     inline chalta hai, taake Headless UI Dialog ka focus-trap/inert na toote.)
+//  2. Scroll par list band nahi hoti, balkay button ke saath chipki rehti hai.
+//     Sirf resize par band hoti hai.
 export const Select = forwardRef(function Select(
   { invalid = false, placeholder, className, children, onBlur, ...props },
   forwardedRef,
@@ -48,6 +58,7 @@ export const Select = forwardRef(function Select(
   )
   const [active, setActive] = useState(0)
   const [pos, setPos] = useState(null)
+  const [portalTarget, setPortalTarget] = useState(null)
 
   const setRefs = useCallback(
     (node) => {
@@ -91,6 +102,9 @@ export const Select = forwardRef(function Select(
 
   const openList = () => {
     if (props.disabled) return
+    // Dialog/modal ke andar ho to inline (portal nahi), warna body mein portal
+    const inDialog = Boolean(wrapRef.current?.closest('[role="dialog"], dialog'))
+    setPortalTarget(inDialog ? null : document.body)
     place()
     setActive(Math.max(0, options.findIndex((o) => o.value === current)))
     setOpen(true)
@@ -109,10 +123,10 @@ export const Select = forwardRef(function Select(
       setCurrent(opt.value)
     }
     setOpen(false)
-    buttonRef.current?.focus()
+    buttonRef.current?.focus({ preventScroll: true })
   }
 
-  // Bahar click / scroll / resize par band
+  // Bahar click par band; scroll par button ke saath chipki rahe; resize par band
   useEffect(() => {
     if (!open) return
     const onDown = (e) => {
@@ -120,19 +134,20 @@ export const Select = forwardRef(function Select(
         return
       closeList()
     }
-    const onMove = (e) => {
+    const onScroll = (e) => {
       if (listRef.current?.contains(e.target)) return
-      closeList()
+      place()
     }
+    const onResize = () => closeList()
     document.addEventListener('pointerdown', onDown, true)
-    window.addEventListener('scroll', onMove, true)
-    window.addEventListener('resize', onMove)
+    window.addEventListener('scroll', onScroll, true)
+    window.addEventListener('resize', onResize)
     return () => {
       document.removeEventListener('pointerdown', onDown, true)
-      window.removeEventListener('scroll', onMove, true)
-      window.removeEventListener('resize', onMove)
+      window.removeEventListener('scroll', onScroll, true)
+      window.removeEventListener('resize', onResize)
     }
-  }, [open, closeList])
+  }, [open, closeList, place])
 
   useEffect(() => {
     if (open)
@@ -164,6 +179,44 @@ export const Select = forwardRef(function Select(
       closeList()
     } else if (e.key === 'Tab' && open) closeList()
   }
+
+  const list =
+    open && pos ? (
+      <ul
+        ref={listRef}
+        role="listbox"
+        style={pos}
+        className={cn(
+          'border-line bg-card fixed z-[60] overflow-y-auto rounded-xl border p-1 shadow-xl',
+          SCROLL_X,
+        )}
+      >
+        {options.map((o, i) => {
+          const isSel = o.value === current
+          return (
+            <li
+              key={`${o.value}-${i}`}
+              data-i={i}
+              role="option"
+              aria-selected={isSel}
+              aria-disabled={o.disabled || undefined}
+              onMouseEnter={() => setActive(i)}
+              onClick={() => choose(o)}
+              className={cn(
+                'flex cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm',
+                o.isPlaceholder ? 'text-muted' : 'text-heading',
+                i === active && 'bg-primary-soft',
+                isSel && 'text-primary font-medium',
+                o.disabled && 'cursor-not-allowed opacity-50',
+              )}
+            >
+              <span className="truncate">{o.label}</span>
+              {isSel && <Check className="size-4 shrink-0" />}
+            </li>
+          )
+        })}
+      </ul>
+    ) : null
 
   return (
     <div ref={wrapRef} className="relative">
@@ -210,42 +263,7 @@ export const Select = forwardRef(function Select(
         )}
       />
 
-      {open && pos && (
-        <ul
-          ref={listRef}
-          role="listbox"
-          style={pos}
-          className={cn(
-            'border-line bg-card fixed z-[60] overflow-y-auto rounded-xl border p-1 shadow-xl',
-            SCROLL_X,
-          )}
-        >
-          {options.map((o, i) => {
-            const isSel = o.value === current
-            return (
-              <li
-                key={`${o.value}-${i}`}
-                data-i={i}
-                role="option"
-                aria-selected={isSel}
-                aria-disabled={o.disabled || undefined}
-                onMouseEnter={() => setActive(i)}
-                onClick={() => choose(o)}
-                className={cn(
-                  'flex cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm',
-                  o.isPlaceholder ? 'text-muted' : 'text-heading',
-                  i === active && 'bg-primary-soft',
-                  isSel && 'text-primary font-medium',
-                  o.disabled && 'cursor-not-allowed opacity-50',
-                )}
-              >
-                <span className="truncate">{o.label}</span>
-                {isSel && <Check className="size-4 shrink-0" />}
-              </li>
-            )
-          })}
-        </ul>
-      )}
+      {portalTarget ? createPortal(list, portalTarget) : list}
     </div>
   )
 })

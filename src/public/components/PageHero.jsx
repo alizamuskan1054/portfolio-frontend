@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 export function PageHero({ eyebrow, title, subtitle, children, className }) {
   return (
     <header className={cn('bg-navy text-on-navy', className)}>
-      <Container className="py-10 sm:py-14">
+      <Container className="py-10 sm:py-14 lg:px-18">
         {eyebrow && (
           <p className="mb-2 text-xs font-semibold tracking-widest text-accent uppercase">{eyebrow}</p>
         )}

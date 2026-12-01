@@ -41,6 +41,10 @@ import { usePublicSite } from '@/public/hooks/usePublicSite'
 //     Cards ki tadaad kuch bhi ho (2, 3, 4) hamesha center rehte hain, mobile par 2 columns.
 //   - Author section: mobile par stack + center, tablet par wrap, desktop par buttons ek column mein.
 //
+// v4.1: sirf hero ke glass cards (.bp-stack) ki alignment theek ki: right side se zyada distance
+//       (andar ki taraf), width 20rem (teesra card bahar nahi nikalta), aur vertical beech mein.
+//       Left ka hero text bhi andar (.bp-hero>:first-child padding-left, 1024px+).
+//
 // Gradient colors ek hi jagah set hain: .bp-root { --bp-a, --bp-b }.
 // Animations "prefers-reduced-motion" ko respect karti hain.
 // =====================================================================================
@@ -80,6 +84,8 @@ const PAGE_CSS = `
 
 /* ---------- hero decoration ---------- */
 .bp-hero{position:relative;overflow:hidden}
+/* left ka text (BLOG, title, subtitle, chips) bhi andar: right ke glass cards ke barabar distance */
+@media (min-width:1024px){.bp-hero>:first-child{padding-left:clamp(0rem,5vw,6rem)}}
 .bp-glow{position:absolute;pointer-events:none;border-radius:9999px;filter:blur(70px);opacity:.38;z-index:1}
 .bp-glow-a{width:22rem;height:22rem;top:-8rem;right:-4rem;background:var(--bp-a);animation:bp-float-a 14s ease-in-out infinite}
 .bp-glow-b{width:18rem;height:18rem;bottom:-9rem;left:-3rem;background:var(--bp-b);opacity:.28;animation:bp-float-b 18s ease-in-out infinite}
@@ -110,7 +116,7 @@ const PAGE_CSS = `
   background-size:250% 100%;background-position:120% 0;-webkit-background-clip:text;background-clip:text;animation:bp-text 7s ease-in-out infinite}
 
 /* latest articles: floating glass cards (xl+) */
-.bp-stack{position:absolute;z-index:1;right:3rem;top:50%;width:19rem;height:15rem;margin-top:-9rem;pointer-events:none}
+.bp-stack{position:absolute;z-index:1;right:clamp(4rem,9vw,10rem);top:50%;width:20rem;height:15rem;margin-top:-8rem;pointer-events:none}
 .bp-doc{position:absolute;left:calc(var(--i) * 2.25rem);top:calc(var(--i) * 4.5rem);width:15.5rem;padding:.8rem .95rem;overflow:hidden;
   border-radius:.875rem;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.09);
   -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:0 18px 40px -22px rgba(0,0,0,.6);
