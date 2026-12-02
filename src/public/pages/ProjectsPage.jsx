@@ -33,8 +33,12 @@ import { uniqueValues } from '@/public/lib/filters'
 // v5 (HERO improve, baqi sab kuch v4 jaisa):
 //   - Eyebrow "Projects" aur title "Projects" ek jaise the: eyebrow ab "Selected work".
 //   - Aurora glow, moving grid, floating particles, shimmer title.
-//   - Right side par asli projects ka auto-rotating showcase (featured pehle, max 3):
-//     thumbnail, category, title, status, year. Sirf xl+ screens par; chhoti screens par baqi animation.
+//
+// v6 (HERO right side, baqi sab kuch v5 jaisa):
+//   - Right side par ab "photo prints" jaisa polaroid cluster: asli projects (featured pehle, max 3),
+//     thoda tilt, tape, haath se likha "Recent work" note (About page jaisa). Hover par card seedha ho kar
+//     uthta hai, click par project khulta hai. Auto-rotate (hover par ruk jata hai), dots se bhi badal sakte hain.
+//     Sirf xl+ screens par; chhoti screens par baqi animation.
 // prefers-reduced-motion par sab band, content seedha dikhta hai.
 // =====================================================================================
 
@@ -59,7 +63,6 @@ const PAGE_CSS = `
 @keyframes pj-text { from { background-position: 120% 0; } to { background-position: -120% 0; } }
 @keyframes pj-grid { to { background-position: 44px 44px, 44px 44px; } }
 @keyframes pj-particle { 0%, 100% { transform: translate3d(0, 0, 0); opacity: .2; } 50% { transform: translate3d(10px, -22px, 0); opacity: .9; } }
-@keyframes pj-bob { 0%, 100% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(0, -10px, 0); } }
 .pj-rise { animation: pj-rise .6s cubic-bezier(.2,.7,.2,1) both; }
 .pj-float { animation: pj-float 10s ease-in-out infinite; }
 .pj-float-slow { animation: pj-float 14s ease-in-out infinite reverse; }
@@ -88,38 +91,46 @@ const PAGE_CSS = `
   background-image: linear-gradient(100deg, var(--c-on-navy) 0%, var(--c-on-navy) 42%, var(--c-accent) 50%, var(--c-on-navy) 58%, var(--c-on-navy) 100%);
   background-size: 250% 100%; background-position: 120% 0; animation: pj-text 7s ease-in-out infinite; }
 
-/* project showcase: asli projects, ek ek karke aage aata hai (xl+) */
+/* ---- hero right side (v6): polaroid "photo prints" cluster, asli projects (xl+) ---- */
 /* stage hero ki poori height leta hai; andar sab kuch cqh mein, isliye hero chhota ho to bhi cards kat'te nahi */
 .pj-stage { position: absolute; z-index: 1; right: 3rem; top: 0; bottom: 0; width: 19rem; container-type: size; pointer-events: none; }
-.pj-deck { position: absolute; inset: 0; animation: pj-bob 8s ease-in-out infinite; }
-.pj-slide { position: absolute; left: 0; top: 16cqh; width: 16rem; overflow: hidden; border-radius: 1rem; color: var(--c-on-navy);
-  border: 1px solid color-mix(in srgb, var(--c-on-navy) 18%, transparent);
-  background: color-mix(in srgb, var(--c-navy) 72%, transparent);
-  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
-  box-shadow: 0 22px 44px -24px rgba(0, 0, 0, .65);
-  transition: transform .8s cubic-bezier(.2,.7,.2,1), opacity .8s, filter .8s; }
-.pj-slide[data-pos="0"] { transform: translate3d(0, 0, 0) scale(1); opacity: 1; z-index: 3; }
-.pj-slide[data-pos="1"] { transform: translate3d(1.4rem, 6cqh, 0) scale(.94); opacity: .8; z-index: 2; filter: brightness(.85); }
-.pj-slide[data-pos="2"] { transform: translate3d(2.8rem, 12cqh, 0) scale(.88); opacity: .55; z-index: 1; filter: brightness(.7); }
-.pj-slide::before { content: ""; position: absolute; left: 0; top: 0; width: 100%; height: 2px; z-index: 2;
-  background: linear-gradient(90deg, var(--c-primary), var(--c-accent)); }
-.pj-slide-img { position: relative; height: max(4rem, 26cqh); overflow: hidden;
-  background: linear-gradient(135deg, color-mix(in srgb, var(--c-primary) 55%, var(--c-navy)), color-mix(in srgb, var(--c-accent) 30%, var(--c-navy))); }
-.pj-slide-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.pj-slide-img::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgba(8,12,40,.55), transparent 60%); }
-.pj-slide-initial { position: absolute; right: .75rem; bottom: -.9rem; font-family: var(--f-heading, serif); font-weight: 600; font-size: 5.5rem; line-height: 1;
-  color: transparent; -webkit-text-stroke: 1.5px color-mix(in srgb, var(--c-on-navy) 35%, transparent); }
-.pj-slide-body { padding: .75rem .95rem .9rem; }
-.pj-slide-cat { display: block; font-size: .625rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--c-accent);
+.pj-note { position: absolute; left: -.25rem; top: 2cqh; z-index: 0; display: flex; align-items: flex-start; gap: .25rem; white-space: nowrap;
+  color: var(--c-accent); transform: rotate(-6deg); font-family: var(--f-heading, serif); font-style: italic; font-size: 1.25rem; pointer-events: none; }
+.pj-note svg { width: 2.75rem; height: 1.75rem; margin-top: .75rem; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.pj-polaroid { --tx: 0px; --ty: 0px; --rot: 0deg; --sc: 1;
+  position: absolute; left: 50%; top: 16cqh; width: 10.5rem; margin-left: -5.25rem; display: block; padding: .45rem .45rem .6rem;
+  border-radius: .25rem; background: #fdfbf6; color: var(--c-navy); text-decoration: none; pointer-events: auto;
+  box-shadow: 0 18px 34px -16px rgba(0, 0, 0, .65), 0 0 0 1px rgba(0, 0, 0, .06);
+  transform: translate3d(var(--tx), var(--ty), 0) rotate(var(--rot)) scale(var(--sc));
+  transition: transform .8s cubic-bezier(.2,.7,.2,1), filter .5s; }
+.pj-polaroid[data-pos="0"] { --rot: -3deg; z-index: 3; }
+.pj-polaroid[data-pos="1"] { --tx: -4.2rem; --ty: 5cqh; --rot: -10deg; --sc: .92; z-index: 2; filter: brightness(.92); }
+.pj-polaroid[data-pos="2"] { --tx: 4.4rem; --ty: 9cqh; --rot: 8deg; --sc: .88; z-index: 1; filter: brightness(.85); }
+.pj-polaroid:hover, .pj-polaroid:focus-visible { --rot: 0deg; --sc: 1.05; z-index: 5; filter: none; }
+.pj-polaroid:focus-visible { outline: 2px solid var(--c-accent); outline-offset: 3px; }
+/* washi tape: halka transparent, kinaare zig-zag, patli dhaari. Ghera gold block nahi */
+.pj-tape { position: absolute; top: -.6rem; left: 50%; width: 2.6rem; height: .95rem; margin-left: -1.3rem; transform: rotate(-5deg); opacity: 0;
+  background: repeating-linear-gradient(135deg, rgba(255, 255, 255, .5) 0 4px, rgba(255, 255, 255, .3) 4px 8px);
+  -webkit-backdrop-filter: blur(1px); backdrop-filter: blur(1px);
+  clip-path: polygon(0 0, 100% 0, 97% 25%, 100% 50%, 97% 75%, 100% 100%, 0 100%, 3% 75%, 0 50%, 3% 25%);
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .18)); transition: opacity .5s; }
+.pj-polaroid[data-pos="0"] .pj-tape { opacity: 1; }
+.pj-pol-img { position: relative; display: block; height: max(4.5rem, 30cqh); overflow: hidden; background: color-mix(in srgb, var(--c-primary) 22%, #fdfbf6); }
+.pj-pol-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.pj-pol-initial { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: var(--f-heading, serif);
+  font-weight: 600; font-size: 3.25rem; color: color-mix(in srgb, var(--c-primary) 55%, transparent);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--c-primary) 25%, #fdfbf6), color-mix(in srgb, var(--c-accent) 25%, #fdfbf6)); }
+.pj-pol-cap { display: block; padding: .5rem .25rem 0; }
+.pj-pol-title { display: block; font-family: var(--f-heading, serif); font-style: italic; font-weight: 600; font-size: .9375rem; line-height: 1.2;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pj-slide-title { margin: .3rem 0 0; font-family: var(--f-heading, inherit); font-weight: 600; font-size: .9375rem; line-height: 1.3;
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.pj-slide-meta { display: flex; align-items: center; gap: .4rem; margin-top: .5rem; font-size: .6875rem; opacity: .75; }
-.pj-slide-dot { width: 6px; height: 6px; border-radius: 9999px; background: var(--c-accent); }
-.pj-deck-dots { position: absolute; left: 0; bottom: 9cqh; display: flex; gap: .375rem; }
-.pj-deck-dots i { display: block; width: .375rem; height: .375rem; border-radius: 9999px; background: color-mix(in srgb, var(--c-on-navy) 35%, transparent);
-  transition: width .4s, background-color .4s; }
-.pj-deck-dots i[data-on="true"] { width: 1.25rem; background: var(--c-accent); }
+.pj-pol-meta { display: flex; align-items: center; gap: .35rem; margin-top: .2rem; font-size: .6875rem; color: color-mix(in srgb, var(--c-navy) 65%, #fdfbf6);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pj-pol-dot { flex-shrink: 0; width: 6px; height: 6px; border-radius: 9999px; background: var(--c-accent); }
+.pj-deck-dots { position: absolute; left: 50%; bottom: 5cqh; display: flex; gap: .375rem; transform: translateX(-50%); pointer-events: auto; }
+.pj-deck-dots button { width: .375rem; height: .375rem; padding: 0; border: 0; border-radius: 9999px; cursor: pointer;
+  background: color-mix(in srgb, var(--c-on-navy) 35%, transparent); transition: width .4s, background-color .4s; }
+.pj-deck-dots button[data-on="true"] { width: 1.25rem; background: var(--c-accent); }
+.pj-deck-dots button:focus-visible { outline: 2px solid var(--c-accent); outline-offset: 2px; }
 
 .pj-card { position: relative; padding: 6px; border-radius: 1.125rem; background: var(--c-navy); color: var(--c-on-navy);
   border: 1px solid color-mix(in srgb, var(--c-on-navy) 12%, transparent); box-shadow: 0 14px 30px -18px rgba(0,0,0,.55);
@@ -158,10 +169,10 @@ const PAGE_CSS = `
   .pj-card:hover .pj-chev svg { transform: rotate(180deg); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .pj-card, .pj-chev, .pj-chev svg, .pj-reveal, .pj-reveal > div, .pj-view, .pj-slide, .pj-deck-dots i { transition: none !important; }
+  .pj-card, .pj-chev, .pj-chev svg, .pj-reveal, .pj-reveal > div, .pj-view, .pj-polaroid, .pj-tape, .pj-deck-dots button { transition: none !important; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .pj-rise, .pj-float, .pj-float-slow, .pj-pop, .pj-sheen, .pj-aurora, .pj-gridbg, .pj-particle, .pj-deck,
+  .pj-rise, .pj-float, .pj-float-slow, .pj-pop, .pj-sheen, .pj-aurora, .pj-gridbg, .pj-particle,
   .pj-hero :is(h1, h2) { animation: none !important; }
   .pj-hero :is(h1, h2) { background-position: 0 0 !important; }
 }
@@ -495,58 +506,89 @@ function FeaturedProjectCard({ project, to }) {
 const chipClass = 'border-on-navy/20 bg-on-navy/10 text-on-navy/85 inline-flex items-center rounded-full border'
 const chipStyle = { gap: '0.375rem', padding: '0.375rem 0.75rem', fontSize: '0.75rem' }
 
-// Right side showcase: asli projects (featured pehle, max 3) ek ek karke aage aate hain. Sirf decoration (aria-hidden).
+// Polaroid ki photo: image ho to cover, na ho ya fail ho to bara letter
+function PolaroidPhoto({ project }) {
+  const [failed, setFailed] = useState(false)
+  const initial = (project.title || '?').trim().charAt(0).toUpperCase()
+
+  return (
+    <span className="pj-pol-img">
+      {project.thumbnail && !failed ? (
+        <img src={project.thumbnail} alt="" loading="lazy" draggable={false} onError={() => setFailed(true)} />
+      ) : (
+        <span className="pj-pol-initial" aria-hidden="true">
+          {initial}
+        </span>
+      )}
+    </span>
+  )
+}
+
+// Right side: asli projects (featured pehle, max 3) polaroid prints ki tarah. Hover par seedha + upar, click par project.
 function HeroDeck({ projects }) {
+  const { slug } = usePublicSite()
   const items = useMemo(
     () => [...projects].sort((a, b) => Number(b.is_featured) - Number(a.is_featured)).slice(0, 3),
     [projects],
   )
   const [active, setActive] = useState(0)
+  const [paused, setPaused] = useState(false)
 
   useEffect(() => {
-    if (items.length < 2) return undefined
+    if (items.length < 2 || paused) return undefined
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined
-    const timer = setInterval(() => setActive((a) => (a + 1) % items.length), 3800)
+    const timer = setInterval(() => setActive((a) => (a + 1) % items.length), 4200)
     return () => clearInterval(timer)
-  }, [items.length])
+  }, [items.length, paused])
 
   if (!items.length) return null
 
   return (
-    <div className="pj-stage hidden min-[1280px]:block" aria-hidden="true">
-      <div className="pj-deck">
+    <div
+      className="pj-stage hidden min-[1280px]:block"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+    >
+      {/* haath se likha note + arrow (decoration) */}
+      <span className="pj-note" aria-hidden="true">
+        <span>Recent work</span>
+        <svg viewBox="0 0 48 28">
+          <path d="M2 5c14-4 28 1 40 15M42 20l-10-1M42 20l-3-10" />
+        </svg>
+      </span>
+
       {items.map((p, i) => {
         const pos = (i - active + items.length) % items.length
         return (
-          <div key={p.id} className="pj-slide" data-pos={pos}>
-            <div className="pj-slide-img">
-              {p.thumbnail ? (
-                <img src={p.thumbnail} alt="" loading="lazy" draggable={false} />
-              ) : (
-                <span className="pj-slide-initial">{(p.title || '?').trim().charAt(0).toUpperCase()}</span>
-              )}
-            </div>
-            <div className="pj-slide-body">
-              {p.category && <span className="pj-slide-cat">{p.category}</span>}
-              <p className="pj-slide-title">{p.title}</p>
+          <Link
+            key={p.id}
+            to={paths.siteProject(slug, p.id)}
+            className="pj-polaroid"
+            data-pos={pos}
+            aria-label={`Open project: ${p.title}`}
+          >
+            <span className="pj-tape" aria-hidden="true" />
+            <PolaroidPhoto project={p} />
+            <span className="pj-pol-cap">
+              <span className="pj-pol-title">{p.title}</span>
               {(p.status || p.year) && (
-                <span className="pj-slide-meta">
-                  <span className="pj-slide-dot" />
+                <span className="pj-pol-meta">
+                  <span className="pj-pol-dot" aria-hidden="true" />
                   {[p.status, p.year].filter(Boolean).join(' · ')}
                 </span>
               )}
-            </div>
-          </div>
+            </span>
+          </Link>
         )
       })}
+
       {items.length > 1 && (
         <span className="pj-deck-dots">
           {items.map((p, i) => (
-            <i key={p.id} data-on={i === active} />
+            <button key={p.id} type="button" data-on={i === active} aria-label={`Show ${p.title}`} onClick={() => setActive(i)} />
           ))}
         </span>
       )}
-      </div>
     </div>
   )
 }

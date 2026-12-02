@@ -15,7 +15,6 @@ import {
 } from 'lucide-react'
 import { clientsResource, portfoliosResource } from '@/api/endpoints'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
-import { EmptyState } from '@/components/shared/EmptyState'
 import { useBreadcrumbLabel } from '@/components/shared/Breadcrumbs'
 import { ErrorState } from '@/components/shared/ErrorState'
 import { PageHeader } from '@/components/shared/PageHeader'
@@ -45,9 +44,9 @@ function TopBar() {
   return <span className="absolute inset-x-0 top-0 h-1" style={{ background: GRADIENT }} aria-hidden="true" />
 }
 
-function InfoRow({ icon: Icon, label, children }) {
+function InfoRow({ icon: Icon, label, children, className = '' }) {
   return (
-    <div className="flex items-start gap-3 py-2">
+    <div className={`flex items-start gap-3 py-2 ${className}`}>
       <span className="bg-primary-soft text-primary flex size-8 shrink-0 items-center justify-center rounded-lg">
         <Icon className="size-4" />
       </span>
@@ -55,26 +54,6 @@ function InfoRow({ icon: Icon, label, children }) {
         <p className="text-muted text-[11px] font-semibold tracking-widest uppercase">{label}</p>
         <div className="text-heading text-sm break-words">{children || '—'}</div>
       </div>
-    </div>
-  )
-}
-
-// Chhota number tile (gradient number + label)
-function Stat({ value, label }) {
-  return (
-    <div className="border-line bg-surface flex-1 rounded-xl border px-3 py-2 text-center">
-      <p
-        className="text-xl leading-tight font-semibold"
-        style={{
-          background: 'linear-gradient(120deg, var(--c-primary), var(--c-accent))',
-          WebkitBackgroundClip: 'text',
-          backgroundClip: 'text',
-          color: 'transparent',
-        }}
-      >
-        {value}
-      </p>
-      <p className="text-muted text-[11px] font-semibold tracking-widest uppercase">{label}</p>
     </div>
   )
 }
@@ -101,10 +80,6 @@ export function ClientDetailPage() {
   const myPortfolios = useMemo(
     () => toList(portfolios.data).filter((p) => String(p.client) === String(id)),
     [portfolios.data, id],
-  )
-  const publishedCount = useMemo(
-    () => myPortfolios.filter((p) => p.status === 'published').length,
-    [myPortfolios],
   )
 
   const refresh = () =>
@@ -196,15 +171,8 @@ export function ClientDetailPage() {
                 </div>
               </div>
 
-              {portfoliosReady && (
-                <div className="mb-1 flex gap-3 pb-3">
-                  <Stat value={myPortfolios.length} label="Portfolios" />
-                  <Stat value={publishedCount} label="Published" />
-                </div>
-              )}
-
               <div className="border-line grid gap-x-4 border-t sm:grid-cols-2">
-                <InfoRow icon={Mail} label="Email">
+                <InfoRow icon={Mail} label="Email" className="sm:col-span-2">
                   {c.email && (
                     <a
                       href={`mailto:${c.email}`}
@@ -246,7 +214,7 @@ export function ClientDetailPage() {
                 </Button>
               }
             />
-            <CardContent className="max-h-[calc(100dvh-30rem)] min-h-40 overflow-y-auto p-4 [scrollbar-color:var(--color-primary)_var(--color-line)] [scrollbar-width:thin]">
+            <CardContent className="p-4">
               {portfolios.isLoading ? (
                 <div className="space-y-3">
                   <Skeleton className="h-14" />
@@ -255,16 +223,16 @@ export function ClientDetailPage() {
               ) : portfolios.isError ? (
                 <ErrorState error={portfolios.error} onRetry={portfolios.refetch} />
               ) : myPortfolios.length === 0 ? (
-                <EmptyState
-                  icon={FolderKanban}
-                  title="No portfolio yet"
-                  description="Create a portfolio website for this client."
-                  action={
-                    <Button as={Link} to={newPortfolio}>
-                      <Plus className="size-4" /> Create portfolio
-                    </Button>
-                  }
-                />
+                <div className="border-line flex flex-col items-center gap-2 rounded-xl border border-dashed px-4 py-6 text-center">
+                  <span className="bg-primary-soft text-primary flex size-10 items-center justify-center rounded-full">
+                    <FolderKanban className="size-5" />
+                  </span>
+                  <p className="text-heading font-display text-lg font-semibold">No portfolio yet</p>
+                  <p className="text-muted text-sm">Create a portfolio website for this client.</p>
+                  <Button as={Link} to={newPortfolio} size="sm" className="mt-1">
+                    <Plus className="size-4" /> Create portfolio
+                  </Button>
+                </div>
               ) : (
                 <ul className="space-y-2">
                   {myPortfolios.map((p) => {

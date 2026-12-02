@@ -18,7 +18,6 @@ import { usePagination } from '@/hooks/usePagination'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { DataTable } from '@/components/shared/DataTable'
 import { EmptyState } from '@/components/shared/EmptyState'
-import { FilterBar } from '@/components/shared/FilterBar'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { SearchInput } from '@/components/shared/SearchInput'
 import { Avatar } from '@/components/ui/Avatar'
@@ -269,17 +268,8 @@ export function PortfoliosPage() {
         actions={newButton}
       />
 
-      <FilterTabs
-        className="mb-4"
-        options={tabs}
-        value={status}
-        onChange={(value) => {
-          setStatus(value)
-          reset()
-        }}
-      />
-
-      <FilterBar>
+      {/* Ek hi row: left par filter tabs, right par search bar */}
+      <div className="mb-4 grid grid-cols-1 items-center gap-3 sm:grid-cols-2 sm:gap-6">
         <SearchInput
           value={search}
           onChange={(value) => {
@@ -287,9 +277,20 @@ export function PortfoliosPage() {
             reset()
           }}
           placeholder="Search title, name or link..."
-          className="sm:max-w-sm"
+          className="w-full sm:max-w-none"
         />
-      </FilterBar>
+
+        <div className="sm:flex sm:justify-end">
+          <FilterTabs
+            options={tabs}
+            value={status}
+            onChange={(value) => {
+              setStatus(value)
+              reset()
+            }}
+          />
+        </div>
+      </div>
 
       <DataTable
         columns={columns}

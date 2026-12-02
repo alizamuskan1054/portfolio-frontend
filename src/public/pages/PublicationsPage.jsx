@@ -10,7 +10,7 @@ import { Skeleton } from '@/components/ui/Skeleton'
 import { FilterTabs } from '@/components/ui/Tabs'
 import { formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { PageHero } from '@/public/components/PageHero'
+import { Container } from '@/public/components/Container'
 import { Section } from '@/public/components/Section'
 import { usePublications } from '@/public/hooks/usePublicData'
 import { usePublicSite } from '@/public/hooks/usePublicSite'
@@ -31,6 +31,8 @@ import { filterBy, uniqueValues } from '@/public/lib/filters'
 //     page_intros ("publications") se, na ho to default, (3) "View paper" button har us paper par jiska
 //     koi bhi link ho (url/link/pdf_url/doi), Home page jaisa, (4) publication ki image ho to poori dikhti hai
 //     (crop nahi), na ho to kuch nahi dikhta. Optional image fields: image | thumbnail | cover_image.
+// v4: Hero ke metrics ab ek single glass strip (dividers ke saath, gradient icon tiles) aur "papers per year"
+//     chart ab interactive (hover par year + count, latest year highlighted, baseline). Hero ki height wahi.
 // NOTE: gradient classes Tailwind v4 ki hain (bg-linear-to-*). Agar project Tailwind v3 par ho
 //       to "bg-linear-to-" ko "bg-gradient-to-" se replace kar dein.
 // =====================================================================================
@@ -213,9 +215,119 @@ function Reveal({ children, delay = 0, className }) {
   )
 }
 
+// Neural-network jaisa nodes + lines wala background (Home hero jaisa)
+function PubNeuralField() {
+  const canvasRef = useRef(null)
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return undefined
+    const ctx = canvas.getContext('2d')
+    const reduced = prefersReducedMotion()
+    let w = 0
+    let h = 0
+    let nodes = []
+    let raf = 0
+    let running = true
+    let visible = true
+
+    const color = getComputedStyle(canvas).color
+    const LINK = 130
+
+    const resize = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2)
+      w = canvas.clientWidth
+      h = canvas.clientHeight
+      canvas.width = w * dpr
+      canvas.height = h * dpr
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      const count = Math.min(60, Math.max(16, Math.floor((w * h) / 15000)))
+      nodes = Array.from({ length: count }, () => ({
+        x: Math.random() * w,
+        y: Math.random() * h,
+        vx: (Math.random() - 0.5) * 0.25,
+        vy: (Math.random() - 0.5) * 0.25,
+        r: 1 + Math.random() * 1.4,
+      }))
+    }
+
+    const draw = () => {
+      ctx.clearRect(0, 0, w, h)
+      ctx.fillStyle = color
+      ctx.strokeStyle = color
+      for (let i = 0; i < nodes.length; i++) {
+        const a = nodes[i]
+        for (let j = i + 1; j < nodes.length; j++) {
+          const b = nodes[j]
+          const d = Math.hypot(a.x - b.x, a.y - b.y)
+          if (d < LINK) {
+            ctx.globalAlpha = (1 - d / LINK) * 0.35
+            ctx.lineWidth = 1
+            ctx.beginPath()
+            ctx.moveTo(a.x, a.y)
+            ctx.lineTo(b.x, b.y)
+            ctx.stroke()
+          }
+        }
+      }
+      ctx.globalAlpha = 0.7
+      for (const n of nodes) {
+        ctx.beginPath()
+        ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2)
+        ctx.fill()
+      }
+    }
+
+    const step = () => {
+      if (!running) return
+      if (visible && !document.hidden) {
+        for (const n of nodes) {
+          n.x += n.vx
+          n.y += n.vy
+          if (n.x < 0 || n.x > w) n.vx *= -1
+          if (n.y < 0 || n.y > h) n.vy *= -1
+        }
+        draw()
+      }
+      raf = requestAnimationFrame(step)
+    }
+
+    resize()
+    draw()
+    if (!reduced) raf = requestAnimationFrame(step)
+
+    const ro = new ResizeObserver(() => {
+      resize()
+      draw()
+    })
+    ro.observe(canvas)
+    const io = new IntersectionObserver(([e]) => {
+      visible = e.isIntersecting
+    })
+    io.observe(canvas)
+
+    return () => {
+      running = false
+      cancelAnimationFrame(raf)
+      ro.disconnect()
+      io.disconnect()
+    }
+  }, [])
+
+  return (
+    <canvas
+      ref={canvasRef}
+      aria-hidden="true"
+      className="text-on-navy"
+      style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0.4 }}
+    />
+  )
+}
+
 // ---------- 1. Metrics (hero ke andar, compact) ----------
 
-function Metric({ label, value, icon: Icon, index }) {
+// Strip ka ek khana: gradient icon tile + bada number + label
+function Metric({ label, value, icon: Icon }) {
   const ref = useRef(null)
   const seen = useInView(ref)
   const numeric = Number(value)
@@ -223,31 +335,27 @@ function Metric({ label, value, icon: Icon, index }) {
   const counted = useCountUp(isNumber ? numeric : 0, seen && isNumber)
 
   return (
-    <div
-      ref={ref}
-      className="pb-rise relative flex min-w-[9.5rem] flex-1 items-center gap-3 overflow-hidden rounded-xl bg-on-navy/10 px-4 py-2.5 ring-1 ring-on-navy/20 backdrop-blur-md sm:flex-none sm:pr-6"
-      style={{ animationDelay: `${150 + index * 100}ms` }}
-    >
-      {/* upar gold-se-safed patli gradient line */}
-      <span className="absolute inset-x-0 top-0 h-0.5 bg-linear-to-r from-accent via-on-navy/60 to-transparent" aria-hidden="true" />
+    <div ref={ref} className="flex min-w-[8.5rem] flex-1 items-center gap-3 px-3.5 py-3 sm:px-4">
       <span
-        className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-linear-to-br from-accent/30 to-on-navy/10 text-accent ring-1 ring-on-navy/15"
+        className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-primary to-accent text-white shadow-md shadow-black/20 ring-1 ring-on-navy/25"
         aria-hidden="true"
       >
         <Icon className="size-4.5" />
       </span>
       <div className="min-w-0">
-        <dd className="bg-linear-to-br from-on-navy via-on-navy to-accent bg-clip-text font-serif text-2xl leading-tight font-semibold text-transparent sm:text-3xl">
+        <dd className="font-serif text-2xl leading-none font-semibold text-on-navy tabular-nums sm:text-[1.75rem]">
           {isNumber ? formatNumber(Math.round(counted)) : String(value)}
         </dd>
-        <dt className="text-[11px] tracking-wide text-on-navy/70 uppercase">{label}</dt>
+        <dt className="mt-1 text-[11px] tracking-widest text-on-navy/70 uppercase">{label}</dt>
       </div>
     </div>
   )
 }
 
-// Data se "papers per year" mini bar chart (aakhri 12 saal jin mein paper hai)
+// Data se "papers per year" mini bar chart (aakhri 12 saal jin mein paper hai). Hover par year + count.
 function YearSpark({ items }) {
+  const [hover, setHover] = useState(null)
+
   const data = useMemo(() => {
     const counts = new Map()
     items.forEach((p) => {
@@ -264,27 +372,50 @@ function YearSpark({ items }) {
   const max = Math.max(...data.map((d) => d.count))
   const first = data[0].year
   const last = data[data.length - 1].year
+  const activeIndex = hover ?? data.length - 1
+  const active = data[activeIndex]
 
   return (
     <figure
-      className="pb-rise m-0 flex min-w-[13rem] flex-1 flex-col justify-between gap-1.5 overflow-hidden rounded-xl bg-on-navy/10 px-4 py-2.5 ring-1 ring-on-navy/20 backdrop-blur-md sm:w-72 sm:flex-none"
+      className="pb-rise relative m-0 flex h-full min-w-0 flex-col justify-between gap-2.5 overflow-hidden rounded-xl bg-on-navy/10 px-5 py-4 ring-1 ring-on-navy/20 backdrop-blur-md"
       style={{ animationDelay: '450ms' }}
     >
-      <figcaption className="text-[11px] tracking-wide text-on-navy/70 uppercase">Papers per year</figcaption>
+      <span className="absolute inset-x-0 top-0 h-0.5 bg-linear-to-r from-primary via-accent to-transparent" aria-hidden="true" />
+
+      <figcaption className="flex items-baseline justify-between gap-3">
+        <span className="text-[11px] tracking-widest text-on-navy/70 uppercase">Papers per year</span>
+        <span className="text-xs font-semibold text-accent tabular-nums" aria-live="polite">
+          {active.year} · {active.count} {active.count === 1 ? 'paper' : 'papers'}
+        </span>
+      </figcaption>
+
       <div
-        className="flex h-9 items-end gap-1"
+        className="flex min-h-24 flex-1 items-stretch gap-1.5 border-b border-on-navy/15"
         role="img"
         aria-label={`Papers per year, ${first} to ${last}. Most in a year: ${max}.`}
+        onMouseLeave={() => setHover(null)}
       >
-        {data.map((d, i) => (
-          <span
-            key={d.year}
-            title={`${d.year}: ${d.count} ${d.count === 1 ? 'paper' : 'papers'}`}
-            className="pb-bar flex-1 rounded-t-sm bg-linear-to-t from-primary to-accent"
-            style={{ '--i': i, height: `${Math.max(14, (d.count / max) * 100)}%`, opacity: i === data.length - 1 ? 1 : 0.7 }}
-          />
-        ))}
+        {data.map((d, i) => {
+          const isActive = i === activeIndex
+          return (
+            <span
+              key={d.year}
+              title={`${d.year}: ${d.count} ${d.count === 1 ? 'paper' : 'papers'}`}
+              onMouseEnter={() => setHover(i)}
+              className="flex flex-1 cursor-default items-end"
+            >
+              <span
+                className={cn(
+                  'pb-bar block w-full rounded-t-sm transition-[opacity,background-color] duration-200',
+                  isActive ? 'bg-accent opacity-100' : 'bg-linear-to-t from-primary to-accent opacity-50',
+                )}
+                style={{ '--i': i, height: `${Math.max(14, (d.count / max) * 100)}%` }}
+              />
+            </span>
+          )
+        })}
       </div>
+
       <div className="flex justify-between text-[10px] text-on-navy/60 tabular-nums" aria-hidden="true">
         <span>{first}</span>
         <span>{last}</span>
@@ -303,9 +434,13 @@ function HeroMetrics({ total, citations, hIndex }) {
   if (items.length === 0) return null
 
   return (
-    <dl className="pb-metrics">
-      {items.map((m, i) => (
-        <Metric key={m.label} {...m} index={i} />
+    <dl
+      className="pb-rise relative m-0 flex w-full flex-wrap items-center divide-x divide-on-navy/15 overflow-hidden rounded-xl bg-on-navy/10 ring-1 ring-on-navy/20 backdrop-blur-md"
+      style={{ animationDelay: '150ms' }}
+    >
+      <span className="absolute inset-x-0 top-0 h-0.5 bg-linear-to-r from-accent via-on-navy/60 to-transparent" aria-hidden="true" />
+      {items.map((m) => (
+        <Metric key={m.label} {...m} />
       ))}
     </dl>
   )
@@ -570,17 +705,31 @@ export function PublicationsPage() {
     <>
       <style>{PAGE_CSS}</style>
 
-      <div className="pb-hero">
-        <PageHero
-          eyebrow="Research"
-          title={asText(intro?.title) || 'Publications'}
-          subtitle={introText(intro) || 'Peer-reviewed papers, books and conference talks.'}
-        >
-          <div className="pb-herorow">
-            <HeroMetrics total={total} citations={metrics.citations} hIndex={metrics.h_index} />
+      <div className="pb-hero bg-navy text-on-navy">
+        {/* background: neural network nodes (Home hero jaisa) */}
+        <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+          <PubNeuralField />
+        </div>
+
+        <Container className="relative py-8 sm:py-10">
+          <div className="grid items-stretch gap-6 lg:grid-cols-2 lg:gap-10">
+            <div className="flex min-w-0 flex-col justify-center">
+              <p className="text-xs font-semibold tracking-widest text-accent uppercase">Research</p>
+              <h1 className="mt-2 font-serif text-3xl leading-tight font-semibold text-on-navy sm:text-4xl">
+                {asText(intro?.title) || 'Publications'}
+              </h1>
+              <span className="mt-3 block h-[3px] w-14 rounded-full bg-accent" aria-hidden="true" />
+              <p className="mt-3 max-w-xl text-base leading-relaxed text-on-navy/80">
+                {introText(intro) || 'Peer-reviewed papers, books and conference talks.'}
+              </p>
+              <div className="mt-5">
+                <HeroMetrics total={total} citations={metrics.citations} hIndex={metrics.h_index} />
+              </div>
+            </div>
+
             <YearSpark items={all} />
           </div>
-        </PageHero>
+        </Container>
 
         {/* decoration: overlay, clicks nahi rokta */}
         <div className="pointer-events-none absolute inset-0 z-[1]" aria-hidden="true">

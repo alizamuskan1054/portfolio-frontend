@@ -26,6 +26,7 @@ import { formatPeriod } from '@/public/lib/period'
 // Koi naya API call ya library nahi: metrics hata diye, floating badges academic data se aate hain.
 // Motion: sirf hero ka ek page-load sequence (CSS transitions). prefers-reduced-motion par band.
 // v2: Biography + Education + Experience ka content justify. Awards ke icon par theme gradient (primary -> accent).
+// v3: "At a glance" card ki styling improve (gradient top bar, glow, gradient icons, hover rows). Data/logic wahi.
 // =====================================================================================
 
 // Justify (hyphenation ke saath), aakhri line left par rehti hai
@@ -212,15 +213,19 @@ function AboutHero({ portfolio, pageIntro }) {
 
 // ---------- 2. Biography (+ At a glance) ----------
 
+// At a glance ki ek row: gradient icon tile + label/value. Hover par halka highlight.
 function GlanceItem({ icon: Icon, label, value }) {
   return (
-    <li className="flex items-start gap-3">
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary">
-        <Icon className="size-4" aria-hidden="true" />
+    <li className="group/row relative -mx-2 flex items-start gap-3.5 rounded-xl px-2 py-3 transition-colors duration-300 hover:bg-primary-soft/60 motion-reduce:transition-none">
+      <span
+        className="flex size-10 shrink-0 items-center justify-center rounded-xl text-white shadow-sm ring-4 ring-primary-soft transition-transform duration-300 group-hover/row:-rotate-3 group-hover/row:scale-105 motion-reduce:transition-none motion-reduce:group-hover/row:transform-none"
+        style={THEME_GRADIENT}
+      >
+        <Icon className="size-[1.125rem]" aria-hidden="true" />
       </span>
-      <div className="min-w-0">
-        <p className="text-xs tracking-wide text-muted uppercase">{label}</p>
-        <p className="font-medium break-words text-heading">{value}</p>
+      <div className="min-w-0 pt-0.5">
+        <p className="text-[0.6875rem] font-semibold tracking-widest text-muted uppercase">{label}</p>
+        <p className="mt-1 leading-snug font-medium break-words text-heading">{value}</p>
       </div>
     </li>
   )
@@ -258,14 +263,32 @@ function BiographySection({ paragraphs, facts }) {
         </div>
 
         {facts.length > 0 && (
-          <Card className="p-5 lg:sticky lg:top-24">
-            <h3 className="text-lg">At a glance</h3>
-            <span className="mt-2 mb-4 block h-0.5 w-10 bg-accent" aria-hidden="true" />
-            <ul className="space-y-4">
-              {facts.map((fact) => (
-                <GlanceItem key={fact.label} {...fact} />
-              ))}
-            </ul>
+          <Card className="group/glance relative overflow-hidden p-5 pt-6 shadow-lg ring-1 ring-primary/10 transition-shadow duration-300 hover:shadow-xl lg:sticky lg:top-24 motion-reduce:transition-none">
+            {/* Upar theme-gradient patti */}
+            <span className="pointer-events-none absolute inset-x-0 top-0 h-1" style={THEME_GRADIENT} aria-hidden="true" />
+            {/* Kone mein halki glow + dot pattern (sirf decoration) */}
+            <span className="pointer-events-none absolute -top-16 -right-16 size-44 rounded-full bg-accent/15 blur-3xl" aria-hidden="true" />
+            <span className="pointer-events-none absolute -bottom-20 -left-16 size-44 rounded-full bg-primary/10 blur-3xl" aria-hidden="true" />
+            <span
+              className="pointer-events-none absolute top-3 right-3 size-16 text-primary/25 [mask-image:linear-gradient(to_bottom_left,black,transparent_75%)]"
+              style={{ backgroundImage: 'radial-gradient(currentColor 1px, transparent 1px)', backgroundSize: '8px 8px' }}
+              aria-hidden="true"
+            />
+
+            <div className="relative">
+              <h3 className="text-lg">At a glance</h3>
+              {/* Gradient line: card hover par lambi ho jati hai */}
+              <span
+                className="mt-2 mb-3 block h-0.5 w-10 rounded-full transition-all duration-500 ease-out group-hover/glance:w-20 motion-reduce:transition-none"
+                style={THEME_GRADIENT}
+                aria-hidden="true"
+              />
+              <ul className="divide-y divide-line/70">
+                {facts.map((fact) => (
+                  <GlanceItem key={fact.label} {...fact} />
+                ))}
+              </ul>
+            </div>
           </Card>
         )}
       </div>
@@ -381,15 +404,22 @@ function AwardCard({ award }) {
 
 function MembershipRow({ membership }) {
   return (
-    <li className="flex items-center gap-4 border-b border-line py-3 first:pt-0 last:border-b-0 last:pb-0">
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
+    <li className="group/row relative -mx-2 flex items-center gap-4 rounded-xl px-2 py-3.5 transition-colors duration-300 hover:bg-primary-soft/60 motion-reduce:transition-none">
+      <span
+        className="flex size-11 shrink-0 items-center justify-center rounded-xl text-white shadow-sm ring-4 ring-primary-soft transition-transform duration-300 group-hover/row:-rotate-3 group-hover/row:scale-105 motion-reduce:transition-none motion-reduce:group-hover/row:transform-none"
+        style={THEME_GRADIENT}
+      >
         <Users className="size-5" aria-hidden="true" />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="font-semibold text-heading">{membership.organization}</p>
-        {membership.role && <p className="text-sm text-muted">{membership.role}</p>}
+        <p className="leading-snug font-semibold text-heading">{membership.organization}</p>
+        {membership.role && <p className="mt-0.5 text-sm text-muted">{membership.role}</p>}
       </div>
-      {membership.year && <span className="text-sm text-muted">Since {membership.year}</span>}
+      {membership.year && (
+        <span className="shrink-0 rounded-full border border-primary/20 bg-primary-soft px-3 py-1 text-xs font-semibold whitespace-nowrap text-primary">
+          Since {membership.year}
+        </span>
+      )}
     </li>
   )
 }
@@ -415,8 +445,18 @@ function AwardsMembershipsSection({ awards, memberships, showAwards, showMembers
         {showMemberships && (
           <div>
             <SectionHeading eyebrow="Community" title="Memberships" className="mb-5" />
-            <Card className="p-5">
-              <ul>
+            <Card className="group/members relative overflow-hidden p-5 pt-6 shadow-lg ring-1 ring-primary/10 transition-shadow duration-300 hover:shadow-xl motion-reduce:transition-none">
+              {/* Upar theme-gradient patti + kone ki halki glow (sirf decoration) */}
+              <span className="pointer-events-none absolute inset-x-0 top-0 h-1" style={THEME_GRADIENT} aria-hidden="true" />
+              <span className="pointer-events-none absolute -top-16 -right-16 size-44 rounded-full bg-accent/15 blur-3xl" aria-hidden="true" />
+              <span className="pointer-events-none absolute -bottom-20 -left-16 size-44 rounded-full bg-primary/10 blur-3xl" aria-hidden="true" />
+              <span
+                className="pointer-events-none absolute top-3 right-3 size-16 text-primary/25 [mask-image:linear-gradient(to_bottom_left,black,transparent_75%)]"
+                style={{ backgroundImage: 'radial-gradient(currentColor 1px, transparent 1px)', backgroundSize: '8px 8px' }}
+                aria-hidden="true"
+              />
+
+              <ul className="relative divide-y divide-line/70">
                 {memberships.map((m) => (
                   <MembershipRow key={m.id} membership={m} />
                 ))}
